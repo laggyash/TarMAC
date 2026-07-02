@@ -37,6 +37,9 @@ class TarMAC:
 
     def get_last_attention(self):
         return getattr(self.agent, "last_attn", None)
+    
+    def get_last_communication(self):
+        return self.agent.get_last_communication()
 
     def init_hidden(self, batch_size):
         self.hidden_states = self.agent.init_hidden().unsqueeze(0).expand(

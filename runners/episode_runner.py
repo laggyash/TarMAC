@@ -73,7 +73,8 @@ class EpisodeRunner:
             # Pass the entire batch of experiences up till now to the agents
             # Receive the actions for each agent at this timestep in a batch of size 1
             actions = self.mac.select_actions(self.batch, t_ep=self.t, t_env=self.t_env, test_mode=test_mode)
-
+            if test_mode:
+                self.print_communication(self.t)
             reward, terminated, env_info = self.env.step(actions[0])
             episode_return += reward
 
@@ -147,3 +148,33 @@ class EpisodeRunner:
             if k != "n_episodes":
                 self.logger.log_stat(prefix + k + "_mean" , v/stats["n_episodes"], self.t_env)
         stats.clear()
+    
+    def print_communication(self, timestep):
+
+        comm = self.mac.get_last_communication()
+
+        if comm is None:
+            return
+
+        print("\n" + "=" * 70)
+        print(f"Timestep {timestep}")
+        print("=" * 70)
+
+        for round_idx, round_info in enumerate(comm):
+
+            print(f"\nCommunication Round {round_idx}")
+
+            attention = round_info["attention"][0]   # batch size = 1
+
+            for receiver in range(attention.shape[0]):
+
+                print(f"\nReceiver Agent {receiver}")
+
+                for sender in range(attention.shape[1]):
+
+                    weight = attention[receiver, sender].item()
+
+                    print(
+                        f"    receives from Agent {sender}: "
+                        f"{weight:.3f}"
+                    )

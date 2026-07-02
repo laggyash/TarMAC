@@ -28,6 +28,7 @@ class TarMACRnnMsgAgent(nn.Module):
         self.fc2 = nn.Linear(args.rnn_hidden_dim, args.n_actions)
 
         self.last_attn = None
+        self.last_comm = None
 
     def forward(self, x, hidden, comm=None):
         if comm is None:
@@ -56,6 +57,7 @@ class TarMACRnnMsgAgent(nn.Module):
 
         round_hidden = hidden
         attentions = []
+        communication_log = []
 
         message = None
         for _ in range(self.n_rounds):
@@ -68,11 +70,23 @@ class TarMACRnnMsgAgent(nn.Module):
 
             attn_weights = F.softmax(scores, dim=-1)
             message = torch.bmm(attn_weights, value)
+            communication_log.append({
+                                    "key": key.detach().cpu(),
+                                    "query": query.detach().cpu(),
+                                    "value": value.detach().cpu(),
+                                    "scores": scores.detach().cpu(),
+                                    "attention": attn_weights.detach().cpu(),
+                                    "received": message.detach().cpu(),
+                                })
             round_hidden = torch.tanh(self.fc_comm_update(torch.cat([round_hidden, message], dim=-1)))
             attentions.append(attn_weights)
 
         self.last_attn = torch.stack(attentions, dim=1)
+        self.last_comm = communication_log
         return self.fc2(round_hidden), message
 
     def init_hidden(self):
         return self.fc1.weight.new_zeros(1, self.args.rnn_hidden_dim)
+    
+    def get_last_communication(self):
+        return self.last_comm
