@@ -83,9 +83,16 @@ if __name__ == '__main__':
     # Load algorithm and env base configs
     env_config = _get_config(params, "--env-config", "envs")
     alg_config = _get_config(params, "--config", "algs")
+    # Load communication logging config
+    with open(os.path.join(os.path.dirname(__file__), "config", "comms.yaml"), "r") as f:
+        try:
+            comms_config = yaml.safe_load(f)
+        except yaml.YAMLError as exc:
+            assert False, "comms.yaml error: {}".format(exc)
     # config_dict = {**config_dict, **env_config, **alg_config}
     config_dict = recursive_dict_update(config_dict, env_config)
     config_dict = recursive_dict_update(config_dict, alg_config)
+    config_dict = recursive_dict_update(config_dict, comms_config)
 
     # now add all the config to sacred
     ex.add_config(config_dict)

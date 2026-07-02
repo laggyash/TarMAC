@@ -1,0 +1,10 @@
+comm_logging: True
+comm_log_interval: 100
+comm_log_dir: communication_logs
+
+save_attention: True
+save_scores: True
+save_queries: True
+save_keys: True
+save_values: True
+save_received: True

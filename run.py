@@ -66,7 +66,10 @@ def run(_run, _config, _log):
 def evaluate_sequential(args, runner):
 
     for _ in range(args.test_nepisode):
-        runner.run(test_mode=True)
+        runner.run(
+    test_mode=True,
+    log_communication=args.comm_logging
+)
 
     if args.save_replay:
         runner.save_replay()
@@ -158,6 +161,8 @@ def run_sequential(args, logger):
     last_test_T = -args.test_interval - 1
     last_log_T = 0
     model_save_time = 0
+    comm_log_interval = args.comm_log_interval
+    last_comm_checkpoint = -1
 
     start_time = time.time()
     last_time = start_time
@@ -192,8 +197,23 @@ def run_sequential(args, logger):
             last_time = time.time()
 
             last_test_T = runner.t_env
+            current_checkpoint = runner.t_env // args.comm_log_interval
+            log_this_evaluation = (
+                args.comm_logging and
+                current_checkpoint > last_comm_checkpoint
+            )
+
+            if log_this_evaluation:
+                last_comm_checkpoint = current_checkpoint
+                logger.console_logger.info(
+                    f"Communication logging enabled at t_env={runner.t_env}"
+                )
+
             for _ in range(n_test_runs):
-                runner.run(test_mode=True)
+                runner.run(
+                    test_mode=True,
+                    log_communication=log_this_evaluation
+                )
 
         if args.save_model and (runner.t_env - model_save_time >= args.save_model_interval or model_save_time == 0):
             model_save_time = runner.t_env

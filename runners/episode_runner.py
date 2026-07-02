@@ -2,8 +2,8 @@ from envs import REGISTRY as env_REGISTRY
 from functools import partial
 from components.episode_buffer import EpisodeBatch
 import numpy as np
-#import imageio
-#import os
+import os
+import pickle
 
 class EpisodeRunner:
 
@@ -26,6 +26,8 @@ class EpisodeRunner:
 
         # Log the first run
         self.log_train_stats_t = -1000000
+        self.communication_log = []
+        self.log_communication = args.comm_logging
 
     def setup(self, scheme, groups, preprocess, mac):
         self.new_batch = partial(EpisodeBatch, scheme, groups, self.batch_size, self.episode_limit + 1,
@@ -46,9 +48,12 @@ class EpisodeRunner:
         self.env.reset()
         self.t = 0
 
-    def run(self, test_mode=False):
+    def run(self, test_mode=False, log_communication=False):
         self.reset()
+        self.log_communication = log_communication
 
+        if self.log_communication:
+            self.communication_log = []
         terminated = False
         episode_return = 0
         self.mac.init_hidden(batch_size=self.batch_size)
@@ -73,8 +78,13 @@ class EpisodeRunner:
             # Pass the entire batch of experiences up till now to the agents
             # Receive the actions for each agent at this timestep in a batch of size 1
             actions = self.mac.select_actions(self.batch, t_ep=self.t, t_env=self.t_env, test_mode=test_mode)
-            if test_mode:
-                self.print_communication(self.t)
+            if self.log_communication:
+                comm = self.mac.get_last_communication()
+                if comm is not None:
+                    self.communication_log.append({
+                        "timestep": self.t,
+                        "communication": comm
+                    })
             reward, terminated, env_info = self.env.step(actions[0])
             episode_return += reward
 
@@ -137,6 +147,19 @@ class EpisodeRunner:
             f"episode_length={self.t}, "
             f"t_env={self.t_env}"
         )'''
+        if self.log_communication:
+            save_dir = os.path.join(
+                "results",
+                self.args.comm_log_dir,
+                f"t_env_{self.t_env}"
+            )
+            os.makedirs(save_dir, exist_ok=True)
+            filename = os.path.join(
+                save_dir,
+                f"episode_{len(os.listdir(save_dir))}.pkl"
+            )
+            with open(filename, "wb") as f:
+                pickle.dump(self.communication_log, f)
         return self.batch
 
     def _log(self, returns, stats, prefix):
@@ -148,34 +171,3 @@ class EpisodeRunner:
             if k != "n_episodes":
                 self.logger.log_stat(prefix + k + "_mean" , v/stats["n_episodes"], self.t_env)
         stats.clear()
-    
-    def print_communication(self, timestep):
-
-        comm = self.mac.get_last_communication()
-
-        if comm is None:
-            return
-
-        print("\n" + "=" * 70)
-        print(f"Timestep {timestep}")
-        print("=" * 70)
-
-        for round_idx, round_info in enumerate(comm):
-
-            print(f"\nCommunication Round {round_idx}")
-
-            attention = round_info["attention"][0]   # batch size = 1
-
-            for receiver in range(attention.shape[0]):
-
-                print(f"\nReceiver Agent {receiver}")
-
-                for sender in range(attention.shape[1]):
-
-                    weight = attention[receiver, sender].item()
-
-                    print(
-                        f"    receives from Agent {sender}: "
-                        f"{weight:.3f}"
-                    )
-
