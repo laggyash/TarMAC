@@ -92,3 +92,4 @@ class TarMAC:
         if self.args.obs_agent_id:
             input_shape += self.n_agents
         return input_shape
+

@@ -90,3 +90,4 @@ class TarMACRnnMsgAgent(nn.Module):
     
     def get_last_communication(self):
         return self.last_comm
+    
